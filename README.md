@@ -1,4 +1,4 @@
-# smf — 短信转发到 MagicPush
+# 短信转发 — 短信转发到 MagicPush
 
 安卓应用：监听手机系统短信（Android 10+），实时推送到自部署的 [MagicPush](https://github.com/magiccode1412/magicpush) 服务，前台服务常驻后台。
 

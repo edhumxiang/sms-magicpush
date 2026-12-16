@@ -1,7 +1,7 @@
 # 短信转发 → MagicPush · Android 应用开发计划
 
 > 项目目录：`D:\software\hermes\sms-magicpush`
-> 应用名：smf（短信转发 → MagicPush）
+> 应用名：短信转发（短信转发 → MagicPush）
 > 需求：Android 10.0+（API 29+）监听系统短信 → 推送到 MagicPush；应用后台常驻。
 
 ## 1. 目标与边界
@@ -94,7 +94,7 @@ app/
 1. **转发范围**：全部转发，设置页提供关键词/号码过滤规则开关（默认不过滤）。
 2. **构建方式**：本机装命令行 Android SDK（cmdline-tools），纯命令行构建（Gradle wrapper）。
 3. **Token**：用户在 MagicPush Web UI「接口管理」创建推送接口并绑定渠道，token 填入 App 设置页（开发期我先用 curl 验证连通性，需用户提供 token）。
-4. **App 名称 / 包名**：smf / `com.edx.smsforwarder`。
+4. **App 名称 / 包名**：短信转发 / `com.edx.smsforwarder`。
 
 ## 9. 风险
 

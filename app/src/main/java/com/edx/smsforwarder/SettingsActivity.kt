@@ -101,7 +101,7 @@ class SettingsActivity : AppCompatActivity() {
         tvTestResult.text = "测试中…"
         lifecycleScope.launch {
             val r = PushClient.push(
-                cfg, "测试推送", "这是一条来自 smf 的测试消息"
+                cfg, "测试推送", "这是一条来自「短信转发」的测试消息"
             )
             tvTestResult.text = if (r.ok) "✓ ${r.message}" else "✗ ${r.message}"
             btnTest.isEnabled = true

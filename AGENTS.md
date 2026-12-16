@@ -1,6 +1,6 @@
-# sms-magicpush — smf 安卓短信转发应用
+# sms-magicpush — 短信转发 安卓应用
 
-安卓应用 smf（包名 `com.edx.smsforwarder`）：监听系统短信 → 推送到用户自部署的 MagicPush。minSdk 29（Android 10+）/ targetSdk 34，Kotlin + 传统 View + Material3，无 Compose。**PLAN.md 是需求/里程碑/已确认决定的权威文档，动手前先读。**
+安卓应用「短信转发」（包名 `com.edx.smsforwarder`）：监听系统短信 → 推送到用户自部署的 MagicPush。minSdk 29（Android 10+）/ targetSdk 34，Kotlin + 传统 View + Material3，无 Compose。**PLAN.md 是需求/里程碑/已确认决定的权威文档，动手前先读。**
 
 ## 构建（本机 Windows + git-bash）
 
