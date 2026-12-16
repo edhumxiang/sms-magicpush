@@ -7,7 +7,7 @@
 - 依赖：Android SDK `D:\Android`（platforms 26–37、build-tools 30/34/36，licenses 已接受）、Gradle 8.11.1 `C:\Apps\gradle-8.11.1`、JDK 21（scoop）。本机无 sdkmanager/cmdline-tools，勿装。
 - 构建（项目根目录）：
   ```
-  /c/Apps/gradle-8.11.1/bin/gradle.bat assembleDebug assembleRelease --no-daemon --console=plain > build.log 2>&1
+  /c/Apps/gradle-8.11.1/bin/gradle.bat assembleDebug assembleRelease --no-daemon --console=plain > logs/build.log 2>&1
   ```
 - 产物：`app/build/outputs/apk/{debug,release}/app-release.apk`；release 复用 debug 签名（侧载覆盖安装用 release）。
 - 必须 `--no-daemon` + 日志重定向：daemon 模式卡住时零输出无法定位；日志实时落盘可 tail。
@@ -25,7 +25,7 @@
 - 服务地址/Token 一律应用内可配置，绝不硬编码；默认占位 `http://127.0.0.1:818`。
 - 推送结果文案极简：成功只显示「推送成功」，失败只显示「推送失败」，**不显示渠道计数/错误详情**。
 - 国产 ROM 保活三件套（前台服务 + 电池优化豁免引导 + 厂商自启动指引）已实现，勿删。
-- 构建日志（build*.log、rebuild*.log、wrapper*.log）是产物，可删，勿写进文档。
+- 构建日志（build*.log、rebuild*.log、wrapper*.log）是产物，**统一输出到 `logs/`**（已 gitignore），勿散落在项目根目录。
 
 ## 坑
 
