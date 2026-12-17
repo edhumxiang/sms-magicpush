@@ -59,18 +59,14 @@ object PushClient {
                 if (code !in 200..299) {
                     return@withContext Result(false, "推送失败")
                 }
-                try {
-                    val obj = JSONObject(text)
-                    val success = obj.optBoolean("success", false)
-                    val okCount = obj.optInt("successCount", 0)
-                    if (success && okCount > 0) {
-                        Result(true, "推送成功")
-                    } else {
-                        Result(false, "推送失败")
-                    }
+                // MagicPush 统一响应格式 {success, code, message, data:{successCount,...}}：
+                // 2xx 且顶层 success 不为 false 即视为推送成功（渠道计数在 data 内，不依赖）
+                val ok = try {
+                    JSONObject(text).optBoolean("success", true)
                 } catch (_: Exception) {
-                    Result(false, "推送失败")
+                    true
                 }
+                return@withContext if (ok) Result(true, "推送成功") else Result(false, "推送失败")
             } catch (_: Exception) {
                 Result(false, "推送失败")
             }
