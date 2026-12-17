@@ -2,13 +2,14 @@
 
 安卓应用「短信转发」（包名 `com.edx.smsforwarder`）：监听系统短信 → 推送到用户自部署的 MagicPush。minSdk 29（Android 10+）/ targetSdk 34，Kotlin + 传统 View + Material3，无 Compose。**PLAN.md 是需求/里程碑/已确认决定的权威文档，动手前先读。**
 
-## 构建（本机 Windows + git-bash）
+## 构建（Windows + git-bash，路径用环境变量/项目内 gradlew）
 
-- 依赖：Android SDK `D:\Android`（platforms 26–37、build-tools 30/34/36，licenses 已接受）、Gradle 8.11.1 `C:\Apps\gradle-8.11.1`、JDK 21（scoop）。本机无 sdkmanager/cmdline-tools，勿装。
-- 构建（项目根目录）：
+- 依赖：Android SDK（platforms 26–37、build-tools 30/34/36，licenses 已接受）、Gradle 8.11.1、JDK 21（scoop）。环境无 sdkmanager/cmdline-tools，勿装。SDK 路径由 `ANDROID_HOME`/`local.properties` 提供，不写死。
+- 构建（项目根目录，优先用项目自带 wrapper）：
   ```
-  /c/Apps/gradle-8.11.1/bin/gradle.bat assembleDebug assembleRelease --no-daemon --console=plain > logs/build.log 2>&1
+  ./gradlew assembleDebug assembleRelease --no-daemon --console=plain > logs/build.log 2>&1
   ```
+  wrapper 不可用时用全局 Gradle（`gradle` 在 PATH 上），命令同上。
 - 产物：`app/build/outputs/apk/{debug,release}/app-release.apk`；release 复用 debug 签名（侧载覆盖安装用 release）。
 - 必须 `--no-daemon` + 日志重定向：daemon 模式卡住时零输出无法定位；日志实时落盘可 tail。
 
@@ -31,5 +32,5 @@
 
 - `settings.gradle.kts` 的 pluginManagement **必须含阿里云 google 镜像**（`maven.aliyun.com/repository/google`），否则 AGP 落到 dl.google.com 慢速源卡死构建。
 - wrapper 生成必须带 `--gradle-distribution-url https://mirrors.cloud.tencent.com/gradle/gradle-8.11.1-bin.zip`，否则去校验 services.gradle.org（被墙）直接失败。
-- 包名曾改过（edhum→edx）：applicationId 变了就是新应用，旧包装的手机不会覆盖，需手动卸载。
+- 包名曾改过：applicationId 变了就是新应用，旧包装的手机不会覆盖，需手动卸载。
 - 本机通用 Windows/git-bash 坑（curl `--ssl-no-revoke`、zip 用 powershell Expand-Archive、原生工具用 C:/ 路径）见 `android-app-dev` 技能。
