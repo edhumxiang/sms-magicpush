@@ -3,7 +3,6 @@ package com.edx.smsforwarder
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,8 +21,6 @@ object SecureStore {
     private const val GCM_TAG_BITS = 128
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val PROVIDER = "AndroidKeyStore"
-
-    private val random = SecureRandom()
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance(PROVIDER).apply { load(null) }
@@ -44,10 +41,11 @@ object SecureStore {
     }
 
     fun encrypt(plain: String): ByteArray {
-        val iv = ByteArray(IV_LEN).also { random.nextBytes(it) }
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        // AndroidKeyStore 随机加密密钥禁止调用方传 IV，必须由 Keystore 生成后取回
+        cipher.init(Cipher.ENCRYPT_MODE, key())
         val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val iv = cipher.iv ?: throw IllegalStateException("Keystore 未返回 IV")
         return MAGIC.toByteArray(Charsets.US_ASCII) + iv + ct
     }
 

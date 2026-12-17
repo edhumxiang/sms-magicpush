@@ -34,13 +34,27 @@ class KeepAliveService : Service() {
         const val ACTION_STOP = "com.edx.smsforwarder.action.STOP"
 
         @Volatile
-        var running = false
-            private set
+        private var running = false
+
+        /** 是否运行中：以系统 ActivityManager 的真实状态为准（静态变量在进程存活时会残留 true） */
+        fun isRunning(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                ?: return running
+            @Suppress("DEPRECATION")
+            return am.getRunningServices(Int.MAX_VALUE)
+                .any { it.service.className == KeepAliveService::class.java.name }
+        }
 
         fun start(context: Context, action: String = ACTION_START) {
             val i = Intent(context, KeepAliveService::class.java).setAction(action)
             try {
-                ContextCompat.startForegroundService(context, i)
+                // STOP 用普通 startService：无需前台服务语义，避免
+                //「startForegroundService 后未调 startForeground」的 RemoteServiceException
+                if (action == ACTION_STOP) {
+                    context.startService(i)
+                } else {
+                    ContextCompat.startForegroundService(context, i)
+                }
             } catch (_: Exception) {
                 // Android 12+ 后台启动限制场景下的兜底
             }

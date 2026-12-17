@@ -70,6 +70,9 @@ class MainActivity : AppCompatActivity() {
                     KeepAliveService.start(this@MainActivity, KeepAliveService.ACTION_STOP)
                 }
                 refresh()
+                // 服务启停是异步的，立即查询可能拿到过渡态，稍后按真实状态再校正一次
+                kotlinx.coroutines.delay(800)
+                refresh()
             }
         }
 
@@ -100,7 +103,7 @@ class MainActivity : AppCompatActivity() {
             switchEnabled.isChecked = cfg.enabled
             refreshing = false
 
-            tvServiceState.text = if (KeepAliveService.running) "服务状态：运行中 ✓" else "服务状态：已停止"
+            tvServiceState.text = if (KeepAliveService.isRunning(this@MainActivity)) "服务状态：运行中 ✓" else "服务状态：已停止"
             tvSmsStatus.text = if (hasSmsPermission()) "已授予 ✓" else "未授予 ✗"
             btnGrantSms.isEnabled = !hasSmsPermission()
 
