@@ -1,8 +1,8 @@
 package com.edx.smsforwarder
 
 import android.content.Context
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -19,25 +19,55 @@ data class SmsLogEntry(
 /** 最近推送记录（最多 200 条），供状态页展示 */
 object SmsLog {
     private const val MAX = 200
-    private val gson = Gson()
-    private val type = object : TypeToken<MutableList<SmsLogEntry>>() {}.type
     private val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
 
     private fun file(context: Context): File = File(context.filesDir, "sms_log.json")
+
+    private fun toJson(list: List<SmsLogEntry>): String {
+        val arr = JSONArray()
+        for (e in list) {
+            arr.put(
+                JSONObject()
+                    .put("time", e.time)
+                    .put("sender", e.sender)
+                    .put("body", e.body)
+                    .put("status", e.status)
+                    .put("detail", e.detail)
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun fromJson(text: String): MutableList<SmsLogEntry> {
+        val arr = JSONArray(text)
+        val out = ArrayList<SmsLogEntry>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(
+                SmsLogEntry(
+                    time = o.getString("time"),
+                    sender = o.getString("sender"),
+                    body = o.getString("body"),
+                    status = o.getString("status"),
+                    detail = o.optString("detail", ""),
+                )
+            )
+        }
+        return out
+    }
 
     @Synchronized
     fun add(context: Context, sender: String, body: String, status: String, detail: String) {
         val f = file(context)
         val list: MutableList<SmsLogEntry> = try {
-            if (f.exists()) gson.fromJson(f.readText(), type) ?: mutableListOf()
-            else mutableListOf()
+            if (f.exists()) fromJson(f.readText()) else mutableListOf()
         } catch (_: Exception) {
             mutableListOf()
         }
         list.add(0, SmsLogEntry(fmt.format(Date()), sender, body, status, detail))
         while (list.size > MAX) list.removeAt(list.size - 1)
         try {
-            f.writeText(gson.toJson(list))
+            f.writeText(toJson(list))
         } catch (_: Exception) {
         }
     }
@@ -46,8 +76,7 @@ object SmsLog {
     fun read(context: Context): List<SmsLogEntry> {
         val f = file(context)
         return try {
-            if (f.exists()) gson.fromJson(f.readText(), type) ?: emptyList()
-            else emptyList()
+            if (f.exists()) fromJson(f.readText()) else emptyList()
         } catch (_: Exception) {
             emptyList()
         }

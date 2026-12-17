@@ -1,45 +1,31 @@
 package com.edx.smsforwarder
 
-import com.google.gson.Gson
-import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
-import java.util.concurrent.TimeUnit
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-/** MagicPush REST 客户端：POST {base}/api/push/{token} */
+/** MagicPush REST 客户端：POST {base}/api/push/{token}（系统 HttpURLConnection，无三方依赖） */
 object PushClient {
 
     data class Result(val ok: Boolean, val message: String)
 
-    private val JSON = "application/json; charset=utf-8".toMediaType()
-    private val gson = Gson()
-
-    private fun baseClient(cfg: Prefs.Config): OkHttpClient {
-        val b = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
-        if (cfg.ignoreSsl) {
-            val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
-                override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
-                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-            })
-            val ssl = SSLContext.getInstance("TLS").apply { init(null, trustAll, SecureRandom()) }
-            b.sslSocketFactory(ssl.socketFactory, trustAll[0] as X509TrustManager)
-            b.hostnameVerifier { _, _ -> true }
-        }
-        return b.build()
-    }
+    private val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+    })
+    private val trustAllContext: SSLContext =
+        SSLContext.getInstance("TLS").apply { init(null, trustAll, SecureRandom()) }
+    private val trustAllVerifier = HostnameVerifier { _, _ -> true }
 
     suspend fun push(cfg: Prefs.Config, title: String, content: String): Result =
         withContext(Dispatchers.IO) {
@@ -48,29 +34,44 @@ object PushClient {
             if (base.isEmpty() || token.isEmpty()) {
                 return@withContext Result(false, "服务地址或 Token 未配置")
             }
-            val url = "$base/api/push/$token"
-            val body = gson.toJson(mapOf("title" to title, "content" to content, "type" to "text"))
+            val body = JSONObject()
+                .put("title", title)
+                .put("content", content)
+                .put("type", "text")
+                .toString()
             try {
-                val req = Request.Builder().url(url).post(body.toRequestBody(JSON)).build()
-                baseClient(cfg).newCall(req).execute().use { resp ->
-                    val text = resp.body?.string() ?: ""
-                    if (!resp.isSuccessful) {
-                        return@withContext Result(false, "推送失败")
-                    }
-                    try {
-                        val obj = JsonParser.parseString(text).asJsonObject
-                        val success = obj.get("success")?.asBoolean ?: false
-                        val okCount = obj.get("successCount")?.asInt ?: 0
-                        if (success && okCount > 0) {
-                            Result(true, "推送成功")
-                        } else {
-                            Result(false, "推送失败")
-                        }
-                    } catch (_: Exception) {
-                        Result(false, "推送失败")
+                val conn = (URL("$base/api/push/$token").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    if (this is HttpsURLConnection && cfg.ignoreSsl) {
+                        sslSocketFactory = trustAllContext.socketFactory
+                        hostnameVerifier = trustAllVerifier
                     }
                 }
-            } catch (e: Exception) {
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                conn.disconnect()
+                if (code !in 200..299) {
+                    return@withContext Result(false, "推送失败")
+                }
+                try {
+                    val obj = JSONObject(text)
+                    val success = obj.optBoolean("success", false)
+                    val okCount = obj.optInt("successCount", 0)
+                    if (success && okCount > 0) {
+                        Result(true, "推送成功")
+                    } else {
+                        Result(false, "推送失败")
+                    }
+                } catch (_: Exception) {
+                    Result(false, "推送失败")
+                }
+            } catch (_: Exception) {
                 Result(false, "推送失败")
             }
         }
