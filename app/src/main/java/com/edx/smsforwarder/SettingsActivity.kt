@@ -67,7 +67,7 @@ class SettingsActivity : AppCompatActivity() {
             return null
         }
         return Prefs.Config(
-            enabled = ConfigCache.config?.enabled ?: true,
+            enabled = ConfigCache.config?.enabled ?: false,
             serverUrl = url,
             token = etToken.text.toString().trim(),
             titleTemplate = etTitle.text.toString(),

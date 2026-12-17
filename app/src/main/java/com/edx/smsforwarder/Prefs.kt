@@ -15,7 +15,7 @@ val Context.dataStore by preferencesDataStore(name = "settings")
 object Prefs {
 
     data class Config(
-        val enabled: Boolean = true,
+        val enabled: Boolean = false,
         val serverUrl: String = "http://127.0.0.1:818",
         val token: String = "",
         val titleTemplate: String = "{sender} 发来短信",
@@ -54,7 +54,7 @@ object Prefs {
 
     fun flow(context: Context): Flow<Config> = context.dataStore.data.map { p ->
         Config(
-            enabled = p[KEY_ENABLED] ?: true,
+            enabled = p[KEY_ENABLED] ?: false,
             serverUrl = dec(p[KEY_SERVER_URL]) ?: "http://127.0.0.1:818",
             token = dec(p[KEY_TOKEN]) ?: "",
             titleTemplate = p[KEY_TITLE_TPL] ?: "{sender} 发来短信",
