@@ -67,7 +67,13 @@ object SmsQueue {
         items?.let { return it }
         val f = file(context)
         val list: MutableList<QueuedSms> = try {
-            if (f.exists()) fromJson(f.readText()) else mutableListOf()
+            if (!f.exists()) mutableListOf()
+            else {
+                val bytes = f.readBytes()
+                // decrypt 返回 null = 旧版明文文件，直接按明文解析（下次持久化时自动升级为密文）
+                val text = SecureStore.decrypt(bytes) ?: String(bytes, Charsets.UTF_8)
+                fromJson(text)
+            }
         } catch (_: Exception) {
             mutableListOf()
         }
@@ -77,7 +83,7 @@ object SmsQueue {
 
     private fun persistLocked(context: Context) {
         try {
-            file(context).writeText(toJson(items ?: return))
+            file(context).writeBytes(SecureStore.encrypt(toJson(items ?: return)))
         } catch (_: Exception) {
         }
     }

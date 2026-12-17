@@ -60,14 +60,20 @@ object SmsLog {
     fun add(context: Context, sender: String, body: String, status: String, detail: String) {
         val f = file(context)
         val list: MutableList<SmsLogEntry> = try {
-            if (f.exists()) fromJson(f.readText()) else mutableListOf()
+            if (!f.exists()) mutableListOf()
+            else {
+                val bytes = f.readBytes()
+                // decrypt 返回 null = 旧版明文文件，直接按明文解析（下次写入时自动升级为密文）
+                val text = SecureStore.decrypt(bytes) ?: String(bytes, Charsets.UTF_8)
+                fromJson(text)
+            }
         } catch (_: Exception) {
             mutableListOf()
         }
         list.add(0, SmsLogEntry(fmt.format(Date()), sender, body, status, detail))
         while (list.size > MAX) list.removeAt(list.size - 1)
         try {
-            f.writeText(toJson(list))
+            f.writeBytes(SecureStore.encrypt(toJson(list)))
         } catch (_: Exception) {
         }
     }
@@ -76,7 +82,12 @@ object SmsLog {
     fun read(context: Context): List<SmsLogEntry> {
         val f = file(context)
         return try {
-            if (f.exists()) fromJson(f.readText()) else emptyList()
+            if (!f.exists()) emptyList()
+            else {
+                val bytes = f.readBytes()
+                val text = SecureStore.decrypt(bytes) ?: String(bytes, Charsets.UTF_8)
+                fromJson(text)
+            }
         } catch (_: Exception) {
             emptyList()
         }

@@ -1,6 +1,7 @@
 package com.edx.smsforwarder
 
 import android.content.Context
+import android.util.Base64
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -37,11 +38,25 @@ object Prefs {
     private val KEY_FILTER_NUMBERS = stringPreferencesKey("filter_numbers")
     private val KEY_IGNORE_SSL = booleanPreferencesKey("ignore_ssl")
 
+    /** 明文 → Base64(MAGIC+IV+密文)，存进 DataStore */
+    private fun enc(s: String): String =
+        Base64.encodeToString(SecureStore.encrypt(s), Base64.NO_WRAP)
+
+    /** 读出：能解则解；解密返回 null（旧明文或损坏）时按明文原样返回 */
+    private fun dec(s: String?): String? {
+        if (s == null) return null
+        return try {
+            SecureStore.decrypt(Base64.decode(s, Base64.NO_WRAP)) ?: s
+        } catch (_: Exception) {
+            s
+        }
+    }
+
     fun flow(context: Context): Flow<Config> = context.dataStore.data.map { p ->
         Config(
             enabled = p[KEY_ENABLED] ?: true,
-            serverUrl = p[KEY_SERVER_URL] ?: "http://127.0.0.1:818",
-            token = p[KEY_TOKEN] ?: "",
+            serverUrl = dec(p[KEY_SERVER_URL]) ?: "http://127.0.0.1:818",
+            token = dec(p[KEY_TOKEN]) ?: "",
             titleTemplate = p[KEY_TITLE_TPL] ?: "{sender} 发来短信",
             contentTemplate = p[KEY_CONTENT_TPL] ?: "【{sender}】{body}\n时间：{time}",
             filterEnabled = p[KEY_FILTER_ENABLED] ?: false,
@@ -55,8 +70,8 @@ object Prefs {
     suspend fun save(context: Context, cfg: Config) {
         context.dataStore.edit { p ->
             p[KEY_ENABLED] = cfg.enabled
-            p[KEY_SERVER_URL] = cfg.serverUrl
-            p[KEY_TOKEN] = cfg.token
+            p[KEY_SERVER_URL] = enc(cfg.serverUrl)
+            p[KEY_TOKEN] = enc(cfg.token)
             p[KEY_TITLE_TPL] = cfg.titleTemplate
             p[KEY_CONTENT_TPL] = cfg.contentTemplate
             p[KEY_FILTER_ENABLED] = cfg.filterEnabled
