@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import android.telephony.SmsMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,17 +26,12 @@ class SmsReceiver : BroadcastReceiver() {
                 }
                 val slot = intent.getIntExtra("slot", -1)
                 val messages = try {
-                    Telephony.Sms.Intents.getMessagesFromIntent(intent)
+                    Telephony.Sms.Intents.getMessagesFromIntent(intent).filterNotNull()
                 } catch (_: Exception) {
-                    emptyArray()
+                    emptyList()
                 }
                 var any = false
-                messages.forEachIndexed { idx, msg ->
-                    if (msg == null) return@forEachIndexed
-                    val sender = msg.originatingAddress
-                        ?: msg.displayOriginatingAddress
-                        ?: "未知号码"
-                    val body = msg.messageBody ?: ""
+                aggregate(messages).forEachIndexed { idx, (sender, body, ts) ->
                     if (body.isEmpty()) return@forEachIndexed
                     if (Filter.blocked(cfg, sender, body)) {
                         SmsLog.add(appContext, sender, body, "过滤", "命中过滤规则，未转发")
@@ -47,7 +43,7 @@ class SmsReceiver : BroadcastReceiver() {
                             id = System.currentTimeMillis() * 1000 + idx,
                             sender = sender,
                             body = body,
-                            ts = if (msg.timestampMillis > 0) msg.timestampMillis else System.currentTimeMillis(),
+                            ts = ts,
                             slot = slot,
                         )
                     )
@@ -61,5 +57,20 @@ class SmsReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
+    }
+
+    /**
+     * 聚合一次广播内的 PDU。Android 一次 SMS_RECEIVED 广播携带的是同一条短信的
+     * 全部 segments（已按 seq 排序）：长短信逐段拼接为完整正文，避免正文被截断。
+     */
+    private fun aggregate(messages: List<SmsMessage>): List<Triple<String, String, Long>> {
+        if (messages.isEmpty()) return emptyList()
+        val body = messages.joinToString("") { it.messageBody ?: "" }
+        val sender = messages.firstNotNullOfOrNull {
+            it.originatingAddress ?: it.displayOriginatingAddress
+        } ?: "未知号码"
+        val ts = messages.map { it.timestampMillis }.filter { it > 0 }.maxOrNull()
+            ?: System.currentTimeMillis()
+        return listOf(Triple(sender, body, ts))
     }
 }

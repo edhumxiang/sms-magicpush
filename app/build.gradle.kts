@@ -11,8 +11,8 @@ android {
         applicationId = "com.edx.smsforwarder"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.1.3"
         // 应用仅中文，剔除依赖库自带的其它语言资源
         resourceConfigurations += listOf("zh")
     }
